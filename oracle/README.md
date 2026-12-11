@@ -1,15 +1,21 @@
-# Oracle Cloud API deployment
+# Open QR Studio — direct Oracle deployment
 
-This branch runs the existing Cloudflare QR image handler in a standalone Node.js server, with no dependency on Cloudflare at runtime. The original frontend and production branch are unchanged.
+The original React frontend and QR image API are served together by the container in `oracle/Dockerfile`. Build directly on an authorized OCI Compute host from the `deploy/oracle-qr-api` branch. No GitHub Actions or Render build is required.
 
-Build from the repository root:
+From the checked-out repository root on an authorized Oracle host:
+
 ```sh
-docker build -f oracle/Dockerfile -t open-qr-api .
-docker run --rm -p 8080:8080 open-qr-api
-curl -f http://localhost:8080/health
-curl -f 'http://localhost:8080/create?q=Jesse%20Dev&format=png' -o test.png
+docker build -f oracle/Dockerfile -t open-qr-studio:release .
+docker run --rm -d --name open-qr-validation -p 127.0.0.1:18080:8080 open-qr-studio:release
+curl -f http://127.0.0.1:18080/health
+curl -f http://127.0.0.1:18080/
+curl -f http://127.0.0.1:18080/studio
+curl -f http://127.0.0.1:18080/library
+curl -f http://127.0.0.1:18080/docs
+curl -f 'http://127.0.0.1:18080/create?q=Jesse%20Dev&format=png' -o test.png
+docker stop open-qr-validation
 ```
 
-The API accepts GET and HEAD on /create and supports SVG, PNG and JPG. External logo downloads are disabled by default on ordinary cloud servers to prevent requests to internal infrastructure; only explicitly trusted, administrator-controlled HTTPS hostnames can be enabled with QR_LOGO_HOSTS. Do not enable arbitrary or user-controlled domains. This is a deliberate limitation compared with the Cloudflare endpoint. Limit public traffic, monitor usage, and use HTTPS for production.
+After successful validation, an authorized server operator can replace the existing container on port 80, retaining its previous image for rollback. Do not remove the existing API container before testing the replacement. On low-memory instances, monitor available RAM during the build. No new VM is needed for an in-place update.
 
-Deploy the container on OCI Compute (or a compatible container host). A static Object Storage bucket cannot execute this API. This branch does not provision billable resources automatically.
+The public API accepts GET and HEAD on `/create`. Remote logo requests are restricted to explicitly trusted HTTPS hostnames (`raw.githubusercontent.com` by default). Browser-saved projects stay on the browser. Enable HTTPS before production use. The production Cloudflare branch is unchanged.
